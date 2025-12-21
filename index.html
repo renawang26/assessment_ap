@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>資產管理系統</title>
+
+    <!-- PWA 設定 -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1f77b4">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="資產管理">
+
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background: linear-gradient(135deg, #1f77b4 0%, #2ecc71 100%);
+            color: white;
+        }
+        .loading {
+            text-align: center;
+        }
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .manual-links {
+            margin-top: 30px;
+        }
+        .manual-links a {
+            display: block;
+            color: white;
+            margin: 10px 0;
+            padding: 10px 20px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 5px;
+            text-decoration: none;
+        }
+        .manual-links a:hover {
+            background: rgba(255,255,255,0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="loading">
+        <div class="spinner"></div>
+        <h2>資產管理系統</h2>
+        <p id="status">正在偵測裝置類型...</p>
+
+        <div class="manual-links" id="manual" style="display:none;">
+            <p>或手動選擇：</p>
+            <a href="http://localhost:8501" id="desktop-link">💻 桌面版 (Streamlit)</a>
+            <a href="mobile.html">📱 手機版 (PWA)</a>
+        </div>
+    </div>
+
+    <script>
+        function isMobile() {
+            return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        }
+
+        function isWindows() {
+            return navigator.userAgent.indexOf('Windows') !== -1;
+        }
+
+        function redirect() {
+            const status = document.getElementById('status');
+            const manual = document.getElementById('manual');
+
+            if (isWindows() || (!isMobile() && window.innerWidth > 1024)) {
+                // Windows 或大螢幕桌面 -> Streamlit
+                status.textContent = '偵測到桌面裝置，正在導向 Streamlit...';
+                setTimeout(() => {
+                    window.location.href = 'http://localhost:8501';
+                }, 1500);
+            } else if (isMobile()) {
+                // 手機 -> stlite PWA
+                status.textContent = '偵測到手機裝置，正在載入 PWA...';
+                setTimeout(() => {
+                    window.location.href = 'mobile.html';
+                }, 1500);
+            } else {
+                // 無法判斷，顯示手動選擇
+                status.textContent = '請選擇版本：';
+                manual.style.display = 'block';
+            }
+        }
+
+        // 3秒後顯示手動選擇（以防自動跳轉失敗）
+        setTimeout(() => {
+            document.getElementById('manual').style.display = 'block';
+        }, 3000);
+
+        // 開始偵測
+        redirect();
+    </script>
+</body>
+</html>

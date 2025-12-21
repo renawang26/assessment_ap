@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>資產管理系統 - 手機版</title>
+
+    <!-- PWA 設定 -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1f77b4">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="資產管理">
+
+    <!-- stlite CSS & JS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/mountable@0.63.1/build/stlite.css">
+    <script src="https://cdn.jsdelivr.net/npm/@stlite/mountable@0.63.1/build/stlite.js"></script>
+
+    <style>
+        html, body, #root { height: 100%; margin: 0; padding: 0; overflow-x: hidden; }
+        .loading-screen {
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            height: 100vh; background: linear-gradient(135deg, #1f77b4 0%, #2ecc71 100%);
+            color: white; font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        .spinner {
+            width: 60px; height: 60px; border: 5px solid rgba(255,255,255,0.3);
+            border-top-color: white; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 20px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @media (max-width: 768px) {
+            .stApp { padding: 0.5rem !important; }
+        }
+    </style>
+</head>
+<body>
+    <div id="loading" class="loading-screen">
+        <div class="spinner"></div>
+        <h2>資產管理系統</h2>
+        <p id="load-status">正在載入...</p>
+    </div>
+    <div id="root" style="display:none;"></div>
+
+    <!-- IndexedDB 資料庫操作 -->
+    <script>
+    const DB_NAME = 'AssetManagerDB';
+    const DB_VERSION = 1;
+    let db = null;
+
+    // 初始化 IndexedDB
+    function initDB() {
+        return new Promise((resolve, reject) => {
+            const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => { db = request.result; resolve(db); };
+
+            request.onupgradeneeded = (event) => {
+                const database = event.target.result;
+
+                // 資產表
+                if (!database.objectStoreNames.contains('assets')) {
+                    const assetStore = database.createObjectStore('assets', { keyPath: 'id', autoIncrement: true });
+                    assetStore.createIndex('name', '姓名', { unique: false });
+                    assetStore.createIndex('type', '類型', { unique: false });
+                }
+
+                // 交易記錄表
+                if (!database.objectStoreNames.contains('transactions')) {
+                    const transStore = database.createObjectStore('transactions', { keyPath: 'id', autoIncrement: true });
+                    transStore.createIndex('date', '日期', { unique: false });
+                    transStore.createIndex('assetId', 'asset_id', { unique: false });
+                }
+
+                // 股票表
+                if (!database.objectStoreNames.contains('stocks')) {
+                    const stockStore = database.createObjectStore('stocks', { keyPath: 'id', autoIncrement: true });
+                    stockStore.createIndex('code', '代號', { unique: false });
+                }
+
+                // 設定表
+                if (!database.objectStoreNames.contains('config')) {
+                    database.createObjectStore('config', { keyPath: 'key' });
+                }
+            };
+        });
+    }
+
+    // 通用 CRUD 操作
+    window.dbOperations = {
+        // 新增
+        add: (storeName, data) => {
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(storeName, 'readwrite');
+                const store = tx.objectStore(storeName);
+                const request = store.add(data);
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        },
+
+        // 讀取全部
+        getAll: (storeName) => {
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(storeName, 'readonly');
+                const store = tx.objectStore(storeName);
+                const request = store.getAll();
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        },
+
+        // 讀取單筆
+        get: (storeName, id) => {
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(storeName, 'readonly');
+                const store = tx.objectStore(storeName);
+                const request = store.get(id);
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        },
+
+        // 更新
+        update: (storeName, data) => {
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(storeName, 'readwrite');
+                const store = tx.objectStore(storeName);
+                const request = store.put(data);
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        },
+
+        // 刪除
+        delete: (storeName, id) => {
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(storeName, 'readwrite');
+                const store = tx.objectStore(storeName);
+                const request = store.delete(id);
+                request.onsuccess = () => resolve();
+                request.onerror = () => reject(request.error);
+            });
+        },
+
+        // 匯出全部資料為 JSON
+        exportAll: async () => {
+            const data = {
+                assets: await dbOperations.getAll('assets'),
+                transactions: await dbOperations.getAll('transactions'),
+                stocks: await dbOperations.getAll('stocks'),
+                config: await dbOperations.getAll('config'),
+                exportDate: new Date().toISOString()
+            };
+            return JSON.stringify(data, null, 2);
+        },
+
+        // 匯入 JSON 資料
+        importAll: async (jsonStr) => {
+            const data = JSON.parse(jsonStr);
+            const stores = ['assets', 'transactions', 'stocks', 'config'];
+
+            for (const storeName of stores) {
+                if (data[storeName]) {
+                    const tx = db.transaction(storeName, 'readwrite');
+                    const store = tx.objectStore(storeName);
+                    store.clear();
+                    for (const item of data[storeName]) {
+                        store.add(item);
+                    }
+                }
+            }
+            return true;
+        }
+    };
+
+    // 註冊 Service Worker
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js').catch(err => console.log('SW 註冊失敗:', err));
+    }
+
+    // 載入應用
+    async function loadApp() {
+        try {
+            document.getElementById('load-status').textContent = '初始化資料庫...';
+            await initDB();
+
+            document.getElementById('load-status').textContent = '載入應用程式...';
+
+            await stlite.mount({
+                requirements: ["pandas", "plotly"],
+                entrypoint: "mobile_app.py",
+                files: {
+                    "mobile_app.py": `
+import streamlit as st
+import pandas as pd
+import json
+from datetime import datetime
+from js import window, document
+import asyncio
+
+st.set_page_config(page_title="資產管理", page_icon="📊", layout="wide", initial_sidebar_state="collapsed")
+
+# ===== IndexedDB 操作封裝 =====
+async def db_add(store, data):
+    result = await window.dbOperations.add(store, data)
+    return result
+
+async def db_get_all(store):
+    result = await window.dbOperations.getAll(store)
+    return list(result)
+
+async def db_update(store, data):
+    await window.dbOperations.update(store, data)
+
+async def db_delete(store, id):
+    await window.dbOperations.delete(store, int(id))
+
+async def db_export():
+    return await window.dbOperations.exportAll()
+
+async def db_import(json_str):
+    return await window.dbOperations.importAll(json_str)
+
+# ===== 同步載入資料 =====
+def load_data():
+    import asyncio
+    loop = asyncio.get_event_loop()
+
+    if 'assets' not in st.session_state:
+        try:
+            assets = loop.run_until_complete(db_get_all('assets'))
+            st.session_state.assets = assets if assets else []
+        except:
+            st.session_state.assets = []
+
+    if 'transactions' not in st.session_state:
+        try:
+            trans = loop.run_until_complete(db_get_all('transactions'))
+            st.session_state.transactions = trans if trans else []
+        except:
+            st.session_state.transactions = []
+
+load_data()
+
+# ===== UI =====
+st.title("📊 資產管理")
+
+tab1, tab2, tab3, tab4 = st.tabs(["📈 總覽", "💰 資產", "📝 記錄", "🔄 同步"])
+
+with tab1:
+    st.subheader("資產總覽")
+
+    assets = st.session_state.assets
+    total = sum(float(a.get('金額', 0)) for a in assets)
+
+    col1, col2 = st.columns(2)
+    col1.metric("總資產", f"NT$ {total:,.0f}")
+    col2.metric("資產項目", f"{len(assets)} 項")
+
+    if assets:
+        df = pd.DataFrame(assets)
+        if '金額' in df.columns:
+            df['金額'] = df['金額'].apply(lambda x: f"{float(x):,.0f}")
+        st.dataframe(df, use_container_width=True, hide_index=True)
+    else:
+        st.info("尚無資產資料")
+
+with tab2:
+    st.subheader("資產管理")
+
+    with st.form("add_asset", clear_on_submit=True):
+        col1, col2 = st.columns(2)
+        with col1:
+            name = st.text_input("資產名稱")
+            institution = st.text_input("機構")
+        with col2:
+            amount = st.number_input("金額", min_value=0.0, step=1000.0)
+            asset_type = st.selectbox("類型", ["活儲", "定存", "基金", "股票", "保險", "其他"])
+
+        currency = st.selectbox("幣種", ["臺幣", "美金", "人民幣"])
+
+        submitted = st.form_submit_button("➕ 新增資產", use_container_width=True)
+
+        if submitted and name and amount > 0:
+            import asyncio
+            new_asset = {
+                '姓名': '預設',
+                '機構': institution,
+                '類型': asset_type,
+                '幣種': currency,
+                '金額': amount,
+                '名稱': name,
+                '建立日期': datetime.now().strftime('%Y-%m-%d')
+            }
+
+            loop = asyncio.get_event_loop()
+            try:
+                result = loop.run_until_complete(db_add('assets', new_asset))
+                new_asset['id'] = result
+                st.session_state.assets.append(new_asset)
+                st.success(f"✅ 已新增: {name}")
+                st.rerun()
+            except Exception as e:
+                st.error(f"新增失敗: {e}")
+
+    # 刪除資產
+    if st.session_state.assets:
+        st.divider()
+        st.write("**刪除資產**")
+        asset_to_delete = st.selectbox(
+            "選擇要刪除的資產",
+            options=range(len(st.session_state.assets)),
+            format_func=lambda i: f"{st.session_state.assets[i].get('名稱', '')} - {st.session_state.assets[i].get('機構', '')}"
+        )
+
+        if st.button("🗑️ 刪除", type="secondary"):
+            import asyncio
+            asset = st.session_state.assets[asset_to_delete]
+            if 'id' in asset:
+                loop = asyncio.get_event_loop()
+                try:
+                    loop.run_until_complete(db_delete('assets', asset['id']))
+                except:
+                    pass
+            st.session_state.assets.pop(asset_to_delete)
+            st.success("已刪除")
+            st.rerun()
+
+with tab3:
+    st.subheader("交易記錄")
+
+    transactions = st.session_state.transactions
+
+    if transactions:
+        df = pd.DataFrame(transactions)
+        st.dataframe(df, use_container_width=True, hide_index=True)
+    else:
+        st.info("尚無交易記錄")
+
+with tab4:
+    st.subheader("資料同步")
+    st.write("與桌面版同步資料")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.write("**匯出資料**")
+        if st.button("📤 匯出 JSON", use_container_width=True):
+            import asyncio
+            loop = asyncio.get_event_loop()
+            try:
+                json_data = loop.run_until_complete(db_export())
+                st.download_button(
+                    "💾 下載檔案",
+                    data=json_data,
+                    file_name=f"asset_backup_{datetime.now().strftime('%Y%m%d')}.json",
+                    mime="application/json",
+                    use_container_width=True
+                )
+            except Exception as e:
+                st.error(f"匯出失敗: {e}")
+
+    with col2:
+        st.write("**匯入資料**")
+        uploaded = st.file_uploader("選擇 JSON 檔案", type=['json'])
+        if uploaded:
+            if st.button("📥 匯入", use_container_width=True):
+                import asyncio
+                loop = asyncio.get_event_loop()
+                try:
+                    content = uploaded.read().decode('utf-8')
+                    loop.run_until_complete(db_import(content))
+                    st.session_state.clear()
+                    st.success("✅ 匯入成功！")
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"匯入失敗: {e}")
+
+    st.divider()
+    st.caption("💡 提示：在桌面版「匯出資料」頁籤可匯出 JSON 檔案，再匯入到手機版")
+
+st.divider()
+st.caption("📱 手機版 | 資料存於 IndexedDB（持久化）")
+`
+                }
+            }, document.getElementById("root"));
+
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('root').style.display = 'block';
+
+        } catch (error) {
+            document.getElementById('load-status').textContent = '載入失敗: ' + error.message;
+            console.error('載入錯誤:', error);
+        }
+    }
+
+    loadApp();
+    </script>
+</body>
+</html>
