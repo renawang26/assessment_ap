@@ -90,7 +90,21 @@ Or download the project folder directly. / 或直接下載專案資料夾。
 pip install -r requirements.txt
 ```
 
-### 4. Run the Application / 啟動應用程式
+### 4. Configure Settings / 設定配置
+
+Copy the example config file and add your API key:
+
+複製範例設定檔並添加您的 API 金鑰：
+
+```bash
+cp assessment_config.example.json assessment_config.json
+```
+
+Then edit `assessment_config.json` and replace `YOUR_API_KEY_HERE` with your actual API key.
+
+然後編輯 `assessment_config.json`，將 `YOUR_API_KEY_HERE` 替換為您的實際 API 金鑰。
+
+### 5. Run the Application / 啟動應用程式
 
 **Option A: Using batch file (Windows) / 使用批次檔（Windows）**
 ```
@@ -117,8 +131,9 @@ assessment_ap/
 ├── db_operations.py        # Database operations / 資料庫操作
 ├── database_init.py        # Database initialization / 資料庫初始化
 ├── ai_advisor.py           # AI advisor module / AI 顧問模組
-├── assessment.db           # SQLite database / SQLite 資料庫
-├── assessment_config.json  # Configuration file / 設定檔
+├── assessment.db                   # SQLite database / SQLite 資料庫
+├── assessment_config.json          # Configuration file (create from example) / 設定檔（從範例建立）
+├── assessment_config.example.json  # Example config template / 設定檔範例
 ├── requirements.txt        # Python dependencies / Python 相依套件
 ├── run_app.bat             # Windows startup script / Windows 啟動批次檔
 ├── build.bat               # Build script / 建置腳本
