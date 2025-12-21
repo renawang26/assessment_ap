@@ -43,7 +43,7 @@ Thumbs.db
 *.csv
 
 # Config files with sensitive data (uncomment if needed)
-# assessment_config.json
+assessment_config.json
 
 # PWA cache
 sw.js
