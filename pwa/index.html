@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>資產管理系統</title>
+
+    <!-- PWA 設定 -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1f77b4">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="資產管理">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+
+    <!-- stlite -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/mountable@0.63.1/build/stlite.css">
+    <script src="https://cdn.jsdelivr.net/npm/@stlite/mountable@0.63.1/build/stlite.js"></script>
+
+    <style>
+        html, body, #root {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+        }
+        /* 手機適配 */
+        @media (max-width: 768px) {
+            .stApp {
+                padding: 0.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script>
+        // 註冊 Service Worker
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js')
+                .then(reg => console.log('Service Worker 已註冊'))
+                .catch(err => console.log('Service Worker 註冊失敗:', err));
+        }
+
+        // 載入 stlite 應用
+        stlite.mount({
+            requirements: ["pandas", "plotly", "requests"],
+            entrypoint: "app.py",
+            files: {
+                // 這裡會載入您的應用程式檔案
+                // 實際使用時需要將 Python 檔案內容嵌入
+            }
+        }, document.getElementById("root"));
+    </script>
+</body>
+</html>
