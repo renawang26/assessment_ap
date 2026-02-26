@@ -8262,16 +8262,11 @@ def execute_recurring_plan(plan_id, execution_date=None, stock_price=None):
         result = cursor.fetchone()
         market = result[0] if result else 'TW'
 
-    # 檢查市場是否交易日
+    # 檢查市場是否交易日 — 靜默跳過，不記錄，等待開市日執行
     if not is_market_trading_day(market, execution_date):
-        # 記錄為跳過，不更新 next_execution_date
-        with DatabaseConnection() as (conn, cursor):
-            cursor.execute("""
-                INSERT INTO stock_recurring_executions
-                (plan_id, execution_date, status, error_message)
-                VALUES (?, ?, '跳過', ?)
-            """, (plan_id, execution_date, f'市場休市 ({market})'))
-        return {'success': False, 'transaction_id': None, 'message': f'市場休市 ({market})，已跳過'}
+        return {'success': False, 'transaction_id': None,
+                'skipped_silently': True,
+                'message': f'市場休市 ({market})，等待開市日執行'}
 
     # 取得股價
     if stock_price is None:
@@ -8390,10 +8385,10 @@ def execute_all_due_plans(target_date=None):
 
     for plan in plans:
         result = execute_recurring_plan(plan['id'], target_date)
+        if result.get('skipped_silently'):
+            continue  # 靜默跳過，不計入任何統計
         if result['success']:
             executed += 1
-        elif '跳過' in result.get('message', '') or '休市' in result.get('message', ''):
-            skipped += 1
         else:
             failed += 1
         messages.append(f"{plan['code']}: {result['message']}")

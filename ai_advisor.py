@@ -418,7 +418,7 @@ def generate_investment_advice(config, holdings_data, search_news=True,
 
     # 根據 provider 呼叫對應的 API (優先使用環境變數中的 API Key)
     if provider == 'Claude Code (CLI)':
-        return call_claude_code_cli(prompt, timeout=180)
+        return call_claude_code_cli(prompt, timeout=300)
 
     elif provider == 'Claude (Anthropic)':
         api_key = get_api_key(ai_config, 'CLAUDE', 'claude_api_key')
@@ -1147,7 +1147,7 @@ def format_comprehensive_prompt(data, market_data=None, news_text=''):
     return "\n".join(sections)
 
 
-def call_claude_code_cli(prompt, timeout=180):
+def call_claude_code_cli(prompt, timeout=300):
     """
     呼叫 Claude Code CLI (claude -p) 進行深度分析
 

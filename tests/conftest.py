@@ -380,12 +380,41 @@ def test_db(tmp_path):
             name TEXT NOT NULL,
             code TEXT NOT NULL,
             stock_name TEXT,
-            frequency TEXT NOT NULL,
+            institution TEXT,
+            frequency TEXT NOT NULL DEFAULT '每月',
+            purchase_day INTEGER DEFAULT 1,
             amount_per_purchase REAL NOT NULL,
+            currency TEXT NOT NULL DEFAULT '臺幣',
+            fee_rate REAL DEFAULT 0,
+            fee_discount REAL DEFAULT 1.0,
+            fee_minimum REAL DEFAULT 0,
+            linked_bank_id INTEGER,
+            start_date DATE NOT NULL,
+            end_date DATE,
             next_execution_date DATE,
-            status TEXT DEFAULT '執行中',
+            last_executed_date DATE,
+            status TEXT NOT NULL DEFAULT '啟用',
+            notes TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+
+    # stock_recurring_executions
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS stock_recurring_executions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            plan_id INTEGER NOT NULL,
+            execution_date DATE NOT NULL,
+            status TEXT NOT NULL,
+            transaction_id INTEGER,
+            shares REAL,
+            price REAL,
+            amount REAL,
+            fee REAL,
+            error_message TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (plan_id) REFERENCES stock_recurring_plans(id)
         )
     ''')
 
