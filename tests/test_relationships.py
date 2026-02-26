@@ -186,3 +186,39 @@ class TestRelationshipConfig:
         assert 'relationship_types' in config
         assert '父親' in config['relationship_types']['family']
         assert isinstance(config['relationship_types']['custom'], list)
+
+
+class TestFullIntegration:
+    def test_relationship_and_group_workflow(self, patch_populated_db, tmp_path, monkeypatch):
+        """End-to-end: create users, add relationships, create group, gather AI data"""
+        import db_operations
+        config_path = str(tmp_path / "test_config.json")
+        monkeypatch.setattr(db_operations, "CONFIG_FILE", config_path)
+
+        from db_operations import (
+            add_relationship, get_relationships,
+            create_analysis_group, add_group_member, get_groups_with_members,
+            load_config,
+        )
+
+        # Add relationships (Alice=1 is parent of Bob=2)
+        success, _ = add_relationship(1, 2, '兒子')
+        assert success
+        rels = get_relationships(1)
+        assert len(rels) == 1
+
+        # Create group with both
+        _, _, gid = create_analysis_group('家庭財務')
+        add_group_member(gid, 1)
+        add_group_member(gid, 2)
+
+        groups = get_groups_with_members()
+        assert len(groups) == 1
+        assert len(groups[0]['members']) == 2
+
+        # Verify AI data gathering works
+        from ai_advisor import gather_comprehensive_data
+        config = load_config()
+        data = gather_comprehensive_data(config, group_id=gid)
+        assert data['group_info']['name'] == '家庭財務'
+        assert len(data['group_info']['members']) == 2
