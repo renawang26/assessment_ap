@@ -71,3 +71,60 @@ class TestRelationshipCRUD:
         from db_operations import add_relationship
         success, msg = add_relationship(1, 1, '配偶')
         assert not success
+
+
+class TestGroupCRUD:
+    def test_create_group(self, patch_populated_db):
+        from db_operations import create_analysis_group, get_analysis_groups
+        success, msg, group_id = create_analysis_group('退休規劃組', '退休相關成員')
+        assert success
+        assert group_id is not None
+        groups = get_analysis_groups()
+        assert len(groups) == 1
+        assert groups[0]['name'] == '退休規劃組'
+
+    def test_duplicate_group_fails(self, patch_populated_db):
+        from db_operations import create_analysis_group
+        create_analysis_group('退休規劃組')
+        success, msg, gid = create_analysis_group('退休規劃組')
+        assert not success
+
+    def test_add_group_member(self, patch_populated_db):
+        from db_operations import create_analysis_group, add_group_member, get_group_members
+        _, _, group_id = create_analysis_group('家庭')
+        success, msg = add_group_member(group_id, 1)  # Alice
+        assert success
+        members = get_group_members(group_id)
+        assert len(members) == 1
+        assert members[0]['name'] == 'Alice'
+
+    def test_remove_group_member(self, patch_populated_db):
+        from db_operations import create_analysis_group, add_group_member, remove_group_member, get_group_members
+        _, _, group_id = create_analysis_group('家庭')
+        add_group_member(group_id, 1)
+        remove_group_member(group_id, 1)
+        assert len(get_group_members(group_id)) == 0
+
+    def test_delete_group(self, patch_populated_db):
+        from db_operations import create_analysis_group, delete_analysis_group, get_analysis_groups
+        _, _, group_id = create_analysis_group('測試組')
+        delete_analysis_group(group_id)
+        assert len(get_analysis_groups()) == 0
+
+    def test_update_group(self, patch_populated_db):
+        from db_operations import create_analysis_group, update_analysis_group, get_analysis_groups
+        _, _, group_id = create_analysis_group('舊名稱')
+        success, msg = update_analysis_group(group_id, name='新名稱', description='更新描述')
+        assert success
+        groups = get_analysis_groups()
+        assert groups[0]['name'] == '新名稱'
+        assert groups[0]['description'] == '更新描述'
+
+    def test_get_groups_with_members(self, patch_populated_db):
+        from db_operations import create_analysis_group, add_group_member, get_groups_with_members
+        _, _, gid = create_analysis_group('家庭')
+        add_group_member(gid, 1)  # Alice
+        add_group_member(gid, 2)  # Bob
+        groups = get_groups_with_members()
+        assert len(groups) == 1
+        assert len(groups[0]['members']) == 2

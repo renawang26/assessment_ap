@@ -7681,6 +7681,137 @@ def delete_relationship(relationship_id):
         return False, "找不到此關係"
 
 
+# ==================== 分析群組管理 ====================
+
+def create_analysis_group(name, description=None):
+    """建立分析群組
+    Returns:
+        tuple: (success: bool, message: str, group_id: int or None)
+    """
+    with DatabaseConnection() as (conn, cursor):
+        try:
+            cursor.execute(
+                "INSERT INTO analysis_groups (name, description) VALUES (?, ?)",
+                (name, description)
+            )
+            return True, "群組已建立", cursor.lastrowid
+        except sqlite3.IntegrityError:
+            return False, "群組名稱已存在", None
+
+
+def get_analysis_groups():
+    """取得所有分析群組
+    Returns:
+        list[dict]: 群組列表
+    """
+    with DatabaseConnection(auto_commit=False) as (conn, cursor):
+        cursor.execute("SELECT * FROM analysis_groups ORDER BY id")
+        columns = [desc[0] for desc in cursor.description]
+        return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+
+def update_analysis_group(group_id, name=None, description=None):
+    """更新分析群組
+    Returns:
+        tuple: (success: bool, message: str)
+    """
+    updates = []
+    params = []
+    if name is not None:
+        updates.append("name = ?")
+        params.append(name)
+    if description is not None:
+        updates.append("description = ?")
+        params.append(description)
+    if not updates:
+        return False, "沒有變更"
+
+    updates.append("updated_at = CURRENT_TIMESTAMP")
+    params.append(group_id)
+
+    with DatabaseConnection() as (conn, cursor):
+        try:
+            cursor.execute(
+                f"UPDATE analysis_groups SET {', '.join(updates)} WHERE id = ?",
+                params
+            )
+            return True, "群組已更新"
+        except sqlite3.IntegrityError:
+            return False, "群組名稱已存在"
+
+
+def delete_analysis_group(group_id):
+    """刪除分析群組（同時刪除成員）
+    Returns:
+        tuple: (success: bool, message: str)
+    """
+    with DatabaseConnection() as (conn, cursor):
+        cursor.execute("DELETE FROM analysis_group_members WHERE group_id = ?", (group_id,))
+        cursor.execute("DELETE FROM analysis_groups WHERE id = ?", (group_id,))
+        if cursor.rowcount > 0:
+            return True, "群組已刪除"
+        return False, "找不到此群組"
+
+
+def add_group_member(group_id, user_id):
+    """新增群組成員
+    Returns:
+        tuple: (success: bool, message: str)
+    """
+    with DatabaseConnection() as (conn, cursor):
+        try:
+            cursor.execute(
+                "INSERT INTO analysis_group_members (group_id, user_id) VALUES (?, ?)",
+                (group_id, user_id)
+            )
+            return True, "成員已新增"
+        except sqlite3.IntegrityError:
+            return False, "此成員已在群組中"
+
+
+def remove_group_member(group_id, user_id):
+    """移除群組成員
+    Returns:
+        tuple: (success: bool, message: str)
+    """
+    with DatabaseConnection() as (conn, cursor):
+        cursor.execute(
+            "DELETE FROM analysis_group_members WHERE group_id = ? AND user_id = ?",
+            (group_id, user_id)
+        )
+        if cursor.rowcount > 0:
+            return True, "成員已移除"
+        return False, "找不到此成員"
+
+
+def get_group_members(group_id):
+    """取得群組成員列表
+    Returns:
+        list[dict]: 成員列表，包含 user_id, name
+    """
+    with DatabaseConnection(auto_commit=False) as (conn, cursor):
+        cursor.execute("""
+            SELECT u.id AS user_id, u.name
+            FROM analysis_group_members m
+            JOIN system_users u ON m.user_id = u.id
+            WHERE m.group_id = ?
+            ORDER BY u.sort_order, u.id
+        """, (group_id,))
+        columns = [desc[0] for desc in cursor.description]
+        return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+
+def get_groups_with_members():
+    """取得所有群組及其成員
+    Returns:
+        list[dict]: 群組列表，每筆包含 members 子列表
+    """
+    groups = get_analysis_groups()
+    for group in groups:
+        group['members'] = get_group_members(group['id'])
+    return groups
+
+
 # ==================== AI 分析歷史記錄 ====================
 
 def save_ai_analysis(data):
