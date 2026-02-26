@@ -128,3 +128,16 @@ class TestGroupCRUD:
         groups = get_groups_with_members()
         assert len(groups) == 1
         assert len(groups[0]['members']) == 2
+
+
+class TestRelationshipConfig:
+    def test_config_has_relationship_types(self, patch_populated_db, tmp_path, monkeypatch):
+        import db_operations
+        config_path = str(tmp_path / "test_config.json")
+        monkeypatch.setattr(db_operations, "CONFIG_FILE", config_path)
+        # Save empty config, then load — should have defaults
+        db_operations.save_config({})
+        config = db_operations.load_config()
+        assert 'relationship_types' in config
+        assert '父親' in config['relationship_types']['family']
+        assert isinstance(config['relationship_types']['custom'], list)

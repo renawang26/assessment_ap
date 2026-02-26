@@ -1053,6 +1053,10 @@ def load_config():
         },
         "language_settings": {
             "language": "zh_TW"
+        },
+        "relationship_types": {
+            "family": ['父親', '母親', '配偶', '兒子', '女兒', '兄弟', '姊妹'],
+            "custom": []
         }
     }
     if os.path.exists(CONFIG_FILE):
@@ -1066,6 +1070,12 @@ def load_config():
                 for key in default_config:
                     if key not in loaded:
                         loaded[key] = default_config[key]
+                # Ensure relationship_types defaults
+                if 'relationship_types' not in loaded:
+                    loaded['relationship_types'] = {
+                        'family': ['父親', '母親', '配偶', '兒子', '女兒', '兄弟', '姊妹'],
+                        'custom': []
+                    }
                 return loaded
         except Exception as e:
             print(f"Error loading config: {e}")
