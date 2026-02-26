@@ -136,6 +136,7 @@ def test_db(tmp_path):
             auto_update INTEGER DEFAULT 1,
             remaining_shares REAL DEFAULT 0,
             dividend_amount REAL DEFAULT 0,
+            linked_bank_account INTEGER DEFAULT NULL,
             status TEXT DEFAULT '啟用',
             closed_date DATE,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -151,15 +152,21 @@ def test_db(tmp_path):
             code TEXT,
             stock_name TEXT,
             stock_market TEXT,
+            institution TEXT,
             transaction_type TEXT,
             shares REAL,
             price REAL,
+            amount REAL,
             fee REAL DEFAULT 0,
             tax REAL DEFAULT 0,
+            holding_cost REAL DEFAULT 0,
             currency TEXT,
             date DATE,
             twd_amount REAL,
             exchange_rate REAL,
+            shares_before_sell REAL DEFAULT 0,
+            is_regular_investment INTEGER DEFAULT 0,
+            is_dividend_reinvest INTEGER DEFAULT 0,
             notes TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
@@ -173,13 +180,16 @@ def test_db(tmp_path):
             code TEXT,
             stock_name TEXT,
             stock_market TEXT,
+            institution TEXT,
             shares REAL,
             avg_cost REAL,
+            cost_per_share REAL,
             currency TEXT,
             base_date DATE,
             total_cost REAL,
             twd_total_cost REAL,
             twd_avg_cost REAL,
+            linked_bank_account INTEGER DEFAULT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ''')
@@ -193,8 +203,10 @@ def test_db(tmp_path):
             stock_name TEXT,
             dividend_type TEXT,
             amount REAL,
+            stock_amount REAL DEFAULT 0,
             shares REAL DEFAULT 0,
             ex_date DATE,
+            ex_dividend_date DATE,
             pay_date DATE,
             currency TEXT,
             notes TEXT,
@@ -209,18 +221,23 @@ def test_db(tmp_path):
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL,
             institution TEXT NOT NULL,
-            type TEXT NOT NULL,
-            currency TEXT NOT NULL,
-            original_amount REAL,
-            annual_rate REAL,
+            liability_type TEXT NOT NULL,
+            currency TEXT NOT NULL DEFAULT '臺幣',
+            principal REAL,
+            balance REAL DEFAULT 0,
+            interest_rate REAL,
+            repayment_method TEXT,
             start_date DATE,
             end_date DATE,
-            repayment_method TEXT,
+            payment_day INTEGER,
+            periodic_payment REAL,
+            linked_bank_account INTEGER,
             notes TEXT,
             status TEXT DEFAULT '還款中',
             closed_date DATE,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(name, institution, liability_type, start_date)
         )
     ''')
 
@@ -340,6 +357,88 @@ def test_db(tmp_path):
             FOREIGN KEY (group_id) REFERENCES analysis_groups(id) ON DELETE CASCADE,
             FOREIGN KEY (user_id) REFERENCES system_users(id),
             UNIQUE(group_id, user_id)
+        )
+    ''')
+
+    # stock_daily_prices
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS stock_daily_prices (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            code TEXT NOT NULL,
+            date DATE NOT NULL,
+            close_price REAL NOT NULL,
+            source TEXT DEFAULT 'manual',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(code, date)
+        )
+    ''')
+
+    # stock_recurring_plans
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS stock_recurring_plans (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            code TEXT NOT NULL,
+            stock_name TEXT,
+            frequency TEXT NOT NULL,
+            amount_per_purchase REAL NOT NULL,
+            next_execution_date DATE,
+            status TEXT DEFAULT '執行中',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+
+    # credit_cards
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS credit_cards (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            bank TEXT NOT NULL,
+            card_name TEXT,
+            last_four_digits TEXT,
+            billing_day INTEGER,
+            payment_day INTEGER,
+            linked_bank_account INTEGER,
+            currency TEXT DEFAULT '臺幣',
+            unpaid_amount REAL DEFAULT 0,
+            status TEXT DEFAULT '使用中',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(name, bank, last_four_digits)
+        )
+    ''')
+
+    # credit_card_bills
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS credit_card_bills (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            card_id INTEGER NOT NULL,
+            billing_month TEXT NOT NULL,
+            amount REAL NOT NULL,
+            paid_amount REAL DEFAULT 0,
+            status TEXT DEFAULT '未繳',
+            due_date DATE,
+            notes TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (card_id) REFERENCES credit_cards(id)
+        )
+    ''')
+
+    # foreign_currency_transactions
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS foreign_currency_transactions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            transaction_type TEXT NOT NULL,
+            from_currency TEXT,
+            to_currency TEXT,
+            from_amount REAL,
+            to_amount REAL,
+            exchange_rate REAL,
+            date DATE,
+            notes TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ''')
 

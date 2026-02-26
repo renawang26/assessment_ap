@@ -130,6 +130,51 @@ class TestGroupCRUD:
         assert len(groups[0]['members']) == 2
 
 
+class TestAIGroupIntegration:
+    def test_gather_data_for_group(self, patch_populated_db, tmp_path, monkeypatch):
+        import db_operations
+        config_path = str(tmp_path / "test_config.json")
+        monkeypatch.setattr(db_operations, "CONFIG_FILE", config_path)
+
+        from db_operations import create_analysis_group, add_group_member, load_config
+        # populated_db has Alice=1, Bob=2
+        _, _, group_id = create_analysis_group('家庭')
+        add_group_member(group_id, 1)
+        add_group_member(group_id, 2)
+
+        from ai_advisor import gather_comprehensive_data
+        config = load_config()
+        data = gather_comprehensive_data(config, group_id=group_id)
+        assert data is not None
+        assert 'group_info' in data
+
+    def test_format_prompt_with_group_info(self, patch_populated_db, tmp_path, monkeypatch):
+        import db_operations
+        config_path = str(tmp_path / "test_config.json")
+        monkeypatch.setattr(db_operations, "CONFIG_FILE", config_path)
+
+        from ai_advisor import format_comprehensive_prompt
+        data = {
+            'stocks': {'holdings_list': [], 'total_cost': 0, 'total_value': 0, 'dca_plans': []},
+            'bank_assets': {'assets_list': [], 'total_twd': 0},
+            'liabilities': {'items_list': [], 'total_twd': 0},
+            'personal_loans': {'loans_list': [], 'lend_total': 0, 'borrow_total': 0, 'overdue_list': []},
+            'credit_cards': {'cards_list': [], 'unpaid_total': 0},
+            'summary': {'total_assets_twd': 0, 'total_liabilities_twd': 0, 'net_worth_twd': 0},
+            'group_info': {
+                'name': '家庭',
+                'members': [
+                    {'name': 'Alice', 'relationship': '基準人'},
+                    {'name': 'Bob', 'relationship': '配偶'},
+                ]
+            },
+        }
+        prompt = format_comprehensive_prompt(data)
+        assert '群組分析' in prompt
+        assert '家庭' in prompt
+        assert 'Alice' in prompt
+
+
 class TestRelationshipConfig:
     def test_config_has_relationship_types(self, patch_populated_db, tmp_path, monkeypatch):
         import db_operations
