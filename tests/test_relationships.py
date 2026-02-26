@@ -41,3 +41,33 @@ class TestRelationshipTables:
         cursor = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='analysis_group_members'")
         assert cursor.fetchone() is not None
         conn.close()
+
+
+class TestRelationshipCRUD:
+    def test_add_relationship(self, patch_populated_db):
+        from db_operations import add_relationship, get_relationships
+        # populated_db has Alice (id=1) and Bob (id=2)
+        success, msg = add_relationship(1, 2, '配偶')
+        assert success
+        rels = get_relationships(1)
+        assert len(rels) == 1
+        assert rels[0]['related_user_name'] == 'Bob'
+        assert rels[0]['relationship_type'] == '配偶'
+
+    def test_add_duplicate_relationship_fails(self, patch_populated_db):
+        from db_operations import add_relationship
+        add_relationship(1, 2, '配偶')
+        success, msg = add_relationship(1, 2, '兄弟')
+        assert not success
+
+    def test_delete_relationship(self, patch_populated_db):
+        from db_operations import add_relationship, delete_relationship, get_relationships
+        add_relationship(1, 2, '配偶')
+        rels = get_relationships(1)
+        delete_relationship(rels[0]['id'])
+        assert len(get_relationships(1)) == 0
+
+    def test_self_relationship_fails(self, patch_populated_db):
+        from db_operations import add_relationship
+        success, msg = add_relationship(1, 1, '配偶')
+        assert not success

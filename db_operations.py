@@ -7617,6 +7617,70 @@ def check_user_has_data(name):
     return result
 
 
+# ==================== 使用者關係管理 ====================
+
+def add_relationship(base_user_id, related_user_id, relationship_type):
+    """新增使用者關係
+
+    Args:
+        base_user_id: 基準使用者 ID
+        related_user_id: 相關使用者 ID
+        relationship_type: 關係類型
+
+    Returns:
+        tuple: (success: bool, message: str)
+    """
+    if base_user_id == related_user_id:
+        return False, "不能與自己建立關係"
+
+    with DatabaseConnection() as (conn, cursor):
+        try:
+            cursor.execute(
+                "INSERT INTO user_relationships (base_user_id, related_user_id, relationship_type) VALUES (?, ?, ?)",
+                (base_user_id, related_user_id, relationship_type)
+            )
+            return True, "關係已新增"
+        except sqlite3.IntegrityError:
+            return False, "此關係已存在"
+
+
+def get_relationships(base_user_id):
+    """取得使用者的所有關係
+
+    Args:
+        base_user_id: 基準使用者 ID
+
+    Returns:
+        list[dict]: 關係列表，每筆包含 id, related_user_id, related_user_name, relationship_type
+    """
+    with DatabaseConnection(auto_commit=False) as (conn, cursor):
+        cursor.execute("""
+            SELECT r.id, r.related_user_id, u.name AS related_user_name, r.relationship_type
+            FROM user_relationships r
+            JOIN system_users u ON r.related_user_id = u.id
+            WHERE r.base_user_id = ?
+            ORDER BY r.id
+        """, (base_user_id,))
+        columns = [desc[0] for desc in cursor.description]
+        return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+
+def delete_relationship(relationship_id):
+    """刪除使用者關係
+
+    Args:
+        relationship_id: 關係記錄 ID
+
+    Returns:
+        tuple: (success: bool, message: str)
+    """
+    with DatabaseConnection() as (conn, cursor):
+        cursor.execute("DELETE FROM user_relationships WHERE id = ?", (relationship_id,))
+        if cursor.rowcount > 0:
+            return True, "關係已刪除"
+        return False, "找不到此關係"
+
+
 # ==================== AI 分析歷史記錄 ====================
 
 def save_ai_analysis(data):
