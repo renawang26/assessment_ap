@@ -18,3 +18,26 @@ class TestRelationshipConstants:
         assert '兄弟' in RelationshipType.FAMILY
         assert '姊妹' in RelationshipType.FAMILY
         assert len(RelationshipType.FAMILY) == 7
+
+
+class TestRelationshipTables:
+    def test_user_relationships_table_exists(self, patch_db):
+        from db_config import get_db_connection
+        conn = get_db_connection()
+        cursor = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='user_relationships'")
+        assert cursor.fetchone() is not None
+        conn.close()
+
+    def test_analysis_groups_table_exists(self, patch_db):
+        from db_config import get_db_connection
+        conn = get_db_connection()
+        cursor = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='analysis_groups'")
+        assert cursor.fetchone() is not None
+        conn.close()
+
+    def test_analysis_group_members_table_exists(self, patch_db):
+        from db_config import get_db_connection
+        conn = get_db_connection()
+        cursor = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='analysis_group_members'")
+        assert cursor.fetchone() is not None
+        conn.close()
