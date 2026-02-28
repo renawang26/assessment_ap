@@ -307,18 +307,20 @@ def test_db(tmp_path):
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS holdings_snapshots (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            snapshot_date DATE,
-            name TEXT,
-            code TEXT,
+            date TEXT NOT NULL,
+            name TEXT NOT NULL,
+            code TEXT NOT NULL,
             stock_name TEXT,
             stock_market TEXT,
-            shares REAL,
-            avg_cost REAL,
-            total_cost REAL,
-            currency TEXT,
+            shares REAL NOT NULL,
+            avg_cost REAL NOT NULL,
+            total_cost REAL NOT NULL,
+            currency TEXT NOT NULL,
+            institution TEXT,
             twd_total_cost REAL,
             twd_avg_cost REAL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(date, name, code)
         )
     ''')
 

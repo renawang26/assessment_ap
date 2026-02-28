@@ -8351,9 +8351,17 @@ def execute_recurring_plan(plan_id, execution_date=None, stock_price=None):
             """, (plan_id, execution_date))
         return {'success': False, 'transaction_id': None, 'message': '無法取得股價'}
 
-    # 計算股數和手續費
+    # 計算股數和手續費（整數股，未滿一股不買）
     amount = plan['amount_per_purchase']
-    shares = round(amount / stock_price, 4)
+    shares = int(amount / stock_price)
+    if shares == 0:
+        with DatabaseConnection() as (conn, cursor):
+            cursor.execute("""
+                INSERT INTO stock_recurring_executions
+                (plan_id, execution_date, status, error_message)
+                VALUES (?, ?, '跳過', '金額不足一股')
+            """, (plan_id, execution_date))
+        return {'success': False, 'transaction_id': None, 'message': f'金額不足一股（{amount} < {stock_price}）'}
     fee = amount * plan.get('fee_rate', 0) * plan.get('fee_discount', 1.0)
     if plan.get('fee_minimum', 0) > 0 and fee < plan['fee_minimum']:
         fee = plan['fee_minimum']

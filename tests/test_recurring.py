@@ -85,3 +85,54 @@ class TestExecuteAllDuePlans:
         assert result['executed'] == 0
         assert result['skipped'] == 0  # NOT counted as skipped
         assert result['failed'] == 0
+
+
+class TestIntegerShares:
+    def test_shares_rounded_to_integer(self, patch_populated_db, tmp_path, monkeypatch):
+        """3000元 / 560元 = 5股（整數），不是 5.357"""
+        import db_operations
+        config_path = str(tmp_path / "test_config.json")
+        monkeypatch.setattr(db_operations, "CONFIG_FILE", config_path)
+
+        from db_operations import save_recurring_plan, execute_recurring_plan, get_db_connection
+
+        plan_id = save_recurring_plan({
+            'name': 'Alice', 'code': '2330', 'stock_name': '台積電',
+            'frequency': '每月', 'purchase_day': 15,
+            'amount_per_purchase': 3000, 'currency': '臺幣',
+            'start_date': '2026-01-01',
+        })
+
+        with patch.object(db_operations, 'is_market_trading_day', return_value=True):
+            result = execute_recurring_plan(plan_id, execution_date='2026-02-15', stock_price=560)
+
+        assert result['success'] is True
+        conn = get_db_connection()
+        cursor = conn.execute(
+            "SELECT shares FROM stock_recurring_executions WHERE plan_id = ? ORDER BY id DESC LIMIT 1",
+            (plan_id,))
+        row = cursor.fetchone()
+        conn.close()
+        assert row is not None
+        assert row[0] == 5  # int(3000/560) = 5
+
+    def test_amount_less_than_price_skips(self, patch_populated_db, tmp_path, monkeypatch):
+        """金額 < 股價時 shares=0，應跳過（不建立交易）"""
+        import db_operations
+        config_path = str(tmp_path / "test_config.json")
+        monkeypatch.setattr(db_operations, "CONFIG_FILE", config_path)
+
+        from db_operations import save_recurring_plan, execute_recurring_plan, get_db_connection
+
+        plan_id = save_recurring_plan({
+            'name': 'Alice', 'code': '2330', 'stock_name': '台積電',
+            'frequency': '每月', 'purchase_day': 15,
+            'amount_per_purchase': 500, 'currency': '臺幣',
+            'start_date': '2026-01-01',
+        })
+
+        with patch.object(db_operations, 'is_market_trading_day', return_value=True):
+            result = execute_recurring_plan(plan_id, execution_date='2026-02-15', stock_price=600)
+
+        assert result['success'] is False
+        assert '金額不足' in result.get('message', '')
