@@ -8355,12 +8355,21 @@ def execute_recurring_plan(plan_id, execution_date=None, stock_price=None):
     amount = plan['amount_per_purchase']
     shares = int(amount / stock_price)
     if shares == 0:
+        purchase_days_val = plan.get('purchase_days') or str(plan.get('purchase_day', 1))
+        next_date = calculate_next_execution_date(
+            plan['frequency'], purchase_days_val, execution_date, plan['start_date']
+        )
         with DatabaseConnection() as (conn, cursor):
             cursor.execute("""
                 INSERT INTO stock_recurring_executions
                 (plan_id, execution_date, status, error_message)
                 VALUES (?, ?, '跳過', '金額不足一股')
             """, (plan_id, execution_date))
+            cursor.execute("""
+                UPDATE stock_recurring_plans
+                SET next_execution_date = ?, last_executed_date = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+            """, (next_date, execution_date, plan_id))
         return {'success': False, 'transaction_id': None, 'message': f'金額不足一股（{amount} < {stock_price}）'}
     fee = amount * plan.get('fee_rate', 0) * plan.get('fee_discount', 1.0)
     if plan.get('fee_minimum', 0) > 0 and fee < plan['fee_minimum']:
