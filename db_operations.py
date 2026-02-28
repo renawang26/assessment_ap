@@ -8140,12 +8140,24 @@ def is_market_trading_day(market, target_date=None):
     return True
 
 
+def _parse_purchase_days(purchase_day_or_days):
+    """將 purchase_day(int) 或 purchase_days(str) 解析為排序後的 int list"""
+    if isinstance(purchase_day_or_days, (int, float)):
+        return [int(purchase_day_or_days)]
+    if isinstance(purchase_day_or_days, str):
+        parts = [p.strip() for p in purchase_day_or_days.split(',') if p.strip()]
+        return sorted(int(p) for p in parts if p.isdigit())
+    if isinstance(purchase_day_or_days, (list, tuple)):
+        return sorted(int(d) for d in purchase_day_or_days)
+    return [1]
+
+
 def calculate_next_execution_date(frequency, purchase_day, last_date, start_date):
     """計算下次執行日期
 
     Args:
         frequency: 頻率 (每月/每週/每季)
-        purchase_day: 扣款日
+        purchase_day: 扣款日 — int、逗號分隔字串 '1,15' 或 list；每月頻率支援多值
         last_date: 上次執行日期
         start_date: 計畫開始日期
 
@@ -8153,8 +8165,6 @@ def calculate_next_execution_date(frequency, purchase_day, last_date, start_date
         str: 下次執行日期 (YYYY-MM-DD)
     """
     import calendar
-
-    today = datetime.now().date()
 
     if isinstance(start_date, str):
         start_date = datetime.strptime(start_date, '%Y-%m-%d').date()
@@ -8164,11 +8174,10 @@ def calculate_next_execution_date(frequency, purchase_day, last_date, start_date
     base_date = last_date if last_date else start_date
 
     if frequency == '每週':
-        # purchase_day: 1=週一, 7=週日
-        target_weekday = (purchase_day - 1) % 7
+        day_val = _parse_purchase_days(purchase_day)[0]  # 週頻率仍單值
+        target_weekday = (day_val - 1) % 7
         if last_date:
             next_date = base_date + timedelta(days=7)
-            # 調整到正確的星期幾
             days_ahead = target_weekday - next_date.weekday()
             if days_ahead < 0:
                 days_ahead += 7
@@ -8183,8 +8192,8 @@ def calculate_next_execution_date(frequency, purchase_day, last_date, start_date
                 next_date += timedelta(days=7)
 
     elif frequency == '每季':
+        day_val = _parse_purchase_days(purchase_day)[0]  # 季頻率仍單值
         if last_date:
-            # 跳 3 個月
             month = base_date.month + 3
             year = base_date.year + (month - 1) // 12
             month = (month - 1) % 12 + 1
@@ -8192,7 +8201,7 @@ def calculate_next_execution_date(frequency, purchase_day, last_date, start_date
             month = base_date.month
             year = base_date.year
         max_day = calendar.monthrange(year, month)[1]
-        day = min(purchase_day, max_day)
+        day = min(day_val, max_day)
         next_date = base_date.replace(year=year, month=month, day=day)
         if next_date <= base_date and last_date is None:
             month += 3
@@ -8200,28 +8209,45 @@ def calculate_next_execution_date(frequency, purchase_day, last_date, start_date
                 year += (month - 1) // 12
                 month = (month - 1) % 12 + 1
             max_day = calendar.monthrange(year, month)[1]
-            day = min(purchase_day, max_day)
+            day = min(day_val, max_day)
             next_date = next_date.replace(year=year, month=month, day=day)
 
-    else:  # 每月
+    else:  # 每月 — 支援多日
+        days = _parse_purchase_days(purchase_day)
+        if not days:
+            days = [1]
+
         if last_date:
-            month = base_date.month + 1
-            year = base_date.year + (month - 1) // 12
-            month = (month - 1) % 12 + 1
+            # 在本月找下一個比 last_date.day 大的日期
+            last_day = last_date.day
+            next_day_val = next((d for d in days if d > last_day), None)
+            if next_day_val is not None:
+                max_day = calendar.monthrange(last_date.year, last_date.month)[1]
+                actual_day = min(next_day_val, max_day)
+                next_date = last_date.replace(day=actual_day)
+            else:
+                # 進入下個月，取 days 的第一個
+                month = last_date.month + 1
+                year = last_date.year + (month - 1) // 12
+                month = (month - 1) % 12 + 1
+                max_day = calendar.monthrange(year, month)[1]
+                actual_day = min(days[0], max_day)
+                next_date = last_date.replace(year=year, month=month, day=actual_day)
         else:
-            month = base_date.month
-            year = base_date.year
-        max_day = calendar.monthrange(year, month)[1]
-        day = min(purchase_day, max_day)
-        next_date = base_date.replace(year=year, month=month, day=day)
-        if next_date <= base_date and last_date is None:
-            month += 1
-            if month > 12:
-                year += 1
-                month = 1
-            max_day = calendar.monthrange(year, month)[1]
-            day = min(purchase_day, max_day)
-            next_date = next_date.replace(year=year, month=month, day=day)
+            # 首次：從 start_date 開始找第一個 >= start_date.day 的 day
+            base_day = base_date.day
+            next_day_val = next((d for d in days if d >= base_day), None)
+            if next_day_val is not None:
+                max_day = calendar.monthrange(base_date.year, base_date.month)[1]
+                actual_day = min(next_day_val, max_day)
+                next_date = base_date.replace(day=actual_day)
+            else:
+                month = base_date.month + 1
+                year = base_date.year + (month - 1) // 12
+                month = (month - 1) % 12 + 1
+                max_day = calendar.monthrange(year, month)[1]
+                actual_day = min(days[0], max_day)
+                next_date = base_date.replace(year=year, month=month, day=actual_day)
 
     # 確保不早於開始日期
     if next_date < start_date:
