@@ -3485,9 +3485,13 @@ def show_recurring_investment_tab(config):
         else:
             # 狀態顏色標記
             display_df = executions[['execution_date', 'code', 'stock_name', 'status',
-                                      'shares', 'price', 'amount', 'fee', 'error_message']].copy()
+                                      'shares', 'price', 'amount', 'fee', 'error_message', 'linked_bank_id']].copy()
+            display_df['扣款銀行'] = display_df['linked_bank_id'].apply(
+                lambda bid: bank_id_to_name.get(int(bid), f'ID:{int(bid)}') if pd.notna(bid) and bid else '未連接'
+            )
+            display_df = display_df.drop(columns=['linked_bank_id'])
             display_df.columns = ['日期', '代號', '股票', '狀態', '股數', '價格',
-                                  '金額', '手續費', '備註']
+                                  '金額', '手續費', '備註', '扣款銀行']
             st.dataframe(display_df, width='stretch', hide_index=True)
 
 

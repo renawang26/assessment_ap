@@ -8499,7 +8499,7 @@ def load_recurring_executions(plan_id=None, start_date=None, end_date=None, stat
         return pd.DataFrame()
     with DatabaseConnection(auto_commit=False) as (conn, cursor):
         query = """
-            SELECT e.*, p.code, p.stock_name, p.name as plan_name
+            SELECT e.*, p.code, p.stock_name, p.name as plan_name, p.linked_bank_id
             FROM stock_recurring_executions e
             JOIN stock_recurring_plans p ON e.plan_id = p.id
             WHERE 1=1
