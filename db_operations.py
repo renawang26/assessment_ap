@@ -8002,25 +8002,34 @@ def save_recurring_plan(data):
         int: plan_id
     """
     from constants import RecurringFrequency
+    # 統一 purchase_days 格式（若傳 list 則轉字串）
+    purchase_days_for_calc = data.get('purchase_days', str(data.get('purchase_day', 1)))
+    if isinstance(purchase_days_for_calc, (list, tuple)):
+        purchase_days_for_calc = ','.join(str(d) for d in sorted(purchase_days_for_calc))
     # 計算首次執行日期
     next_date = calculate_next_execution_date(
         data.get('frequency', RecurringFrequency.MONTHLY),
-        data.get('purchase_day', 1),
+        purchase_days_for_calc,
         None,
         data['start_date']
     )
 
+    # 統一 purchase_days 儲存格式
+    purchase_days_val = data.get('purchase_days', str(data.get('purchase_day', 1)))
+    if isinstance(purchase_days_val, (list, tuple)):
+        purchase_days_val = ','.join(str(d) for d in sorted(purchase_days_val))
+
     with DatabaseConnection() as (conn, cursor):
         cursor.execute("""
             INSERT INTO stock_recurring_plans
-            (name, code, stock_name, institution, frequency, purchase_day,
+            (name, code, stock_name, institution, frequency, purchase_day, purchase_days,
              amount_per_purchase, currency, fee_rate, fee_discount, fee_minimum,
              linked_bank_id, start_date, end_date, next_execution_date, status, notes)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             data['name'], data['code'], data.get('stock_name', ''),
             data.get('institution', ''), data.get('frequency', '每月'),
-            data.get('purchase_day', 1), data['amount_per_purchase'],
+            data.get('purchase_day', 1), purchase_days_val, data['amount_per_purchase'],
             data.get('currency', '臺幣'), data.get('fee_rate', 0),
             data.get('fee_discount', 1.0), data.get('fee_minimum', 0),
             data.get('linked_bank_id'), data['start_date'],
@@ -8042,11 +8051,16 @@ def update_recurring_plan(plan_id, data):
 
     # 如果頻率或扣款日改變，重新計算 next_execution_date
     freq_changed = data.get('frequency', plan['frequency']) != plan['frequency']
-    day_changed = data.get('purchase_day', plan['purchase_day']) != plan['purchase_day']
+    # 支援 purchase_days（多日）或舊式 purchase_day
+    old_days = plan.get('purchase_days') or str(plan.get('purchase_day', 1))
+    new_days = data.get('purchase_days', old_days)
+    if isinstance(new_days, (list, tuple)):
+        new_days = ','.join(str(d) for d in sorted(new_days))
+    day_changed = new_days != old_days
     if freq_changed or day_changed:
         data['next_execution_date'] = calculate_next_execution_date(
             data.get('frequency', plan['frequency']),
-            data.get('purchase_day', plan['purchase_day']),
+            new_days,
             plan.get('last_executed_date'),
             plan['start_date']
         )
@@ -8054,7 +8068,7 @@ def update_recurring_plan(plan_id, data):
     set_clauses = []
     params = []
     allowed_fields = [
-        'name', 'code', 'stock_name', 'institution', 'frequency', 'purchase_day',
+        'name', 'code', 'stock_name', 'institution', 'frequency', 'purchase_day', 'purchase_days',
         'amount_per_purchase', 'currency', 'fee_rate', 'fee_discount', 'fee_minimum',
         'linked_bank_id', 'start_date', 'end_date', 'next_execution_date', 'status', 'notes'
     ]
@@ -8090,8 +8104,9 @@ def resume_recurring_plan(plan_id):
     if not plan:
         return
     # 重新計算 next_execution_date
+    purchase_days_val = plan.get('purchase_days') or str(plan.get('purchase_day', 1))
     next_date = calculate_next_execution_date(
-        plan['frequency'], plan['purchase_day'],
+        plan['frequency'], purchase_days_val,
         plan.get('last_executed_date'), plan['start_date']
     )
     update_recurring_plan(plan_id, {'status': '啟用', 'next_execution_date': next_date})
@@ -8387,8 +8402,9 @@ def execute_recurring_plan(plan_id, execution_date=None, stock_price=None):
             """, (plan_id, execution_date, transaction_id, shares, stock_price, amount, fee))
 
         # 更新 next_execution_date 和 last_executed_date
+        purchase_days_val = plan.get('purchase_days') or str(plan.get('purchase_day', 1))
         next_date = calculate_next_execution_date(
-            plan['frequency'], plan['purchase_day'], execution_date, plan['start_date']
+            plan['frequency'], purchase_days_val, execution_date, plan['start_date']
         )
         with DatabaseConnection() as (conn, cursor):
             cursor.execute("""

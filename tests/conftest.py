@@ -383,6 +383,7 @@ def test_db(tmp_path):
             institution TEXT,
             frequency TEXT NOT NULL DEFAULT '每月',
             purchase_day INTEGER DEFAULT 1,
+            purchase_days TEXT,
             amount_per_purchase REAL NOT NULL,
             currency TEXT NOT NULL DEFAULT '臺幣',
             fee_rate REAL DEFAULT 0,
