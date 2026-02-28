@@ -3034,6 +3034,11 @@ def show_recurring_investment_tab(config):
 
     # 載入資料
     all_plans = cached_load_recurring_plans(include_inactive=True)
+    all_assets = cached_load_asset_metadata(include_closed=False)
+    bank_id_to_name = {}
+    if not all_assets.empty:
+        for _, a in all_assets.iterrows():
+            bank_id_to_name[int(a['id'])] = f"{a['institution']} {a['type']}（{a['name']}）"
     active_plans = all_plans[all_plans['status'] == '啟用'] if not all_plans.empty else pd.DataFrame()
     today_str = datetime.now().strftime('%Y-%m-%d')
     due_plans = get_due_recurring_plans(today_str) if not active_plans.empty else []
@@ -3379,8 +3384,19 @@ def show_recurring_investment_tab(config):
                         t('stock.recurring.form.fee_minimum'),
                         min_value=0.0, value=20.0, step=1.0, key='rp_fee_min')
 
-                # Row 5: 備註
-                rp_notes = st.text_input(t('common.remark_optional'), key='rp_notes')
+                # Row 5: 連接銀行 | 備註
+                r5c1, r5c2 = st.columns(2)
+                with r5c1:
+                    person_banks = all_assets[all_assets['name'] == rp_name] if not all_assets.empty else pd.DataFrame()
+                    bank_options = ['不連接'] + [
+                        f"{row['institution']} {row['type']}"
+                        for _, row in person_banks.iterrows()
+                    ]
+                    bank_ids = [None] + person_banks['id'].tolist()
+                    rp_bank_label = st.selectbox('連接銀行', bank_options, key='rp_bank')
+                    rp_bank_id = bank_ids[bank_options.index(rp_bank_label)]
+                with r5c2:
+                    rp_notes = st.text_input(t('common.remark_optional'), key='rp_notes')
 
                 submitted = st.form_submit_button(f"💾 {t('stock.recurring.add_new')}")
                 if submitted:
@@ -3404,6 +3420,7 @@ def show_recurring_investment_tab(config):
                         'start_date': rp_start.strftime('%Y-%m-%d'),
                         'end_date': rp_end.strftime('%Y-%m-%d') if rp_end else None,
                         'notes': rp_notes,
+                        'linked_bank_id': rp_bank_id,
                     }
 
                     # 檢查同 user+stock 是否已有啟用/暫停計畫
