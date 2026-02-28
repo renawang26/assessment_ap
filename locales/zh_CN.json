@@ -593,7 +593,7 @@
         "monthly": "每月",
         "weekly": "每周",
         "quarterly": "每季",
-        "day_of_month": "每月第几日",
+        "day_of_month": "每月第几日（可多选）",
         "day_of_week": "星期几"
       },
       "status": {
@@ -616,7 +616,8 @@
         "close": "结清",
         "delete": "删除",
         "execute_now": "立即执行",
-        "confirm_delete": "确定要删除此计划吗？执行记录也会一并删除。"
+        "confirm_delete": "确定要删除此计划吗？执行记录也会一并删除。",
+        "edit": "修改"
       },
       "messages": {
         "plan_saved": "定期定额计划已建立",

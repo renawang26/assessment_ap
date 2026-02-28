@@ -625,7 +625,7 @@
         "monthly": "每月",
         "weekly": "每週",
         "quarterly": "每季",
-        "day_of_month": "每月第幾日",
+        "day_of_month": "每月第幾日（可多選）",
         "day_of_week": "星期幾"
       },
       "status": {
@@ -648,7 +648,8 @@
         "close": "結清",
         "delete": "刪除",
         "execute_now": "立即執行",
-        "confirm_delete": "確定要刪除此計畫嗎？執行記錄也會一併刪除。"
+        "confirm_delete": "確定要刪除此計畫嗎？執行記錄也會一併刪除。",
+        "edit": "修改"
       },
       "messages": {
         "plan_saved": "定期定額計畫已建立",
@@ -865,7 +866,6 @@
   "settings": {
     "title": "系統設定",
     "sections": {
-      "default_currency": "預設顯示幣種",
       "currency_management": "幣種管理",
       "default_rates": "預設匯率",
       "rate_history": "匯率歷史記錄",
@@ -939,17 +939,6 @@
     "default_currency": {
       "title": "預設顯示幣種",
       "saved": "已設定預設顯示幣種為：{currency}"
-    },
-    "sections": {
-      "currency_management": "幣種管理",
-      "default_rates": "預設匯率",
-      "rate_history": "匯率歷史記錄",
-      "chart_settings": "圖表設定",
-      "pnl_color_settings": "股票盈虧顏色設定",
-      "dropdown_options": "下拉選單選項設定",
-      "ai_settings": "AI 投資建議設定",
-      "change_history": "變更歷史記錄",
-      "export_import": "匯出/匯入資料"
     }
   },
   "messages": {

@@ -599,7 +599,7 @@
         "monthly": "Monthly",
         "weekly": "Weekly",
         "quarterly": "Quarterly",
-        "day_of_month": "Day of Month",
+        "day_of_month": "Day(s) of Month",
         "day_of_week": "Day of Week"
       },
       "status": {
@@ -622,7 +622,8 @@
         "close": "Close",
         "delete": "Delete",
         "execute_now": "Execute Now",
-        "confirm_delete": "Delete this plan? Execution records will also be deleted."
+        "confirm_delete": "Delete this plan? Execution records will also be deleted.",
+        "edit": "Edit"
       },
       "messages": {
         "plan_saved": "DCA plan created",
