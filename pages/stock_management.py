@@ -3104,6 +3104,10 @@ def show_recurring_investment_tab(config):
                         st.write(f"**{t('stock.recurring.form.frequency')}:** {plan['frequency']}")
                         days_display = plan.get('purchase_days') or str(plan.get('purchase_day', '-'))
                         st.write(f"**{t('stock.recurring.form.purchase_day')}:** {days_display} 日")
+                        bank_id = plan.get('linked_bank_id')
+                        bank_id = int(bank_id) if bank_id and pd.notna(bank_id) else None
+                        bank_display = bank_id_to_name.get(bank_id, f'ID:{bank_id}') if bank_id else '未連接'
+                        st.write(f"**連接銀行:** {bank_display}")
                     with c2:
                         st.write(f"**{t('stock.recurring.form.amount')}:** ${plan['amount_per_purchase']:,.0f}")
                         st.write(f"**{t('common.currency')}:** {plan['currency']}")
