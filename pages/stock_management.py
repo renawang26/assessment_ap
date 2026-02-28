@@ -3035,7 +3035,7 @@ def show_recurring_investment_tab(config):
     # 載入資料
     all_plans = cached_load_recurring_plans(include_inactive=True)
     all_assets = cached_load_asset_metadata(include_closed=False)
-    bank_id_to_name = {}
+    bank_id_to_name = {}  # used in plan details display and execution records below
     if not all_assets.empty:
         for _, a in all_assets.iterrows():
             bank_id_to_name[int(a['id'])] = f"{a['institution']} {a['type']}（{a['name']}）"
@@ -3388,13 +3388,15 @@ def show_recurring_investment_tab(config):
                 r5c1, r5c2 = st.columns(2)
                 with r5c1:
                     person_banks = all_assets[all_assets['name'] == rp_name] if not all_assets.empty else pd.DataFrame()
-                    bank_options = ['不連接'] + [
-                        f"{row['institution']} {row['type']}"
+                    bank_ids = [None] + person_banks['id'].tolist()
+                    bank_labels = ['不連接'] + [
+                        f"{row['institution']} {row['type']}（#{int(row['id'])}）"
                         for _, row in person_banks.iterrows()
                     ]
-                    bank_ids = [None] + person_banks['id'].tolist()
-                    rp_bank_label = st.selectbox('連接銀行', bank_options, key='rp_bank')
-                    rp_bank_id = bank_ids[bank_options.index(rp_bank_label)]
+                    rp_bank_idx = st.selectbox('連接銀行', range(len(bank_labels)),
+                                               format_func=lambda i: bank_labels[i],
+                                               key='rp_bank')
+                    rp_bank_id = bank_ids[rp_bank_idx]
                 with r5c2:
                     rp_notes = st.text_input(t('common.remark_optional'), key='rp_notes')
 
