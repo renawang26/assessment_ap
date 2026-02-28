@@ -136,3 +136,12 @@ class TestIntegerShares:
 
         assert result['success'] is False
         assert '金額不足' in result.get('message', '')
+        conn = get_db_connection()
+        cursor = conn.execute(
+            "SELECT status, error_message FROM stock_recurring_executions WHERE plan_id = ? ORDER BY id DESC LIMIT 1",
+            (plan_id,))
+        row = cursor.fetchone()
+        conn.close()
+        assert row is not None
+        assert row[0] == '跳過'
+        assert row[1] == '金額不足一股'
