@@ -237,6 +237,23 @@ def _run_migrations():
             conn.execute("CREATE INDEX IF NOT EXISTS idx_group_members_user ON analysis_group_members(user_id)")
             _set_schema_version(conn, 3)
             conn.commit()
+
+        # Migration 4: Add purchase_days column to stock_recurring_plans
+        if current_version < 4:
+            try:
+                conn.execute(
+                    "ALTER TABLE stock_recurring_plans ADD COLUMN purchase_days TEXT"
+                )
+            except sqlite3.OperationalError:
+                pass  # column already exists
+            # Migrate existing single-day values
+            conn.execute("""
+                UPDATE stock_recurring_plans
+                SET purchase_days = CAST(purchase_day AS TEXT)
+                WHERE purchase_days IS NULL OR purchase_days = ''
+            """)
+            _set_schema_version(conn, 4)
+            conn.commit()
     except Exception as e:
         conn.rollback()
         print(f"Warning: Migration failed: {e}")
