@@ -3244,10 +3244,29 @@ def show_recurring_investment_tab(config):
                                         value=_date.fromisoformat(plan['end_date']) if plan.get('end_date') else _date.today(),
                                         key=f'ep_end_{plan_id}')
 
-                            ep_notes = st.text_input(
-                                t('common.remark_optional'),
-                                value=plan.get('notes') or '',
-                                key=f'ep_notes_{plan_id}')
+                            ep_r5c1, ep_r5c2 = st.columns(2)
+                            with ep_r5c1:
+                                ep_person_banks = all_assets[all_assets['name'] == plan['name']] if not all_assets.empty else pd.DataFrame()
+                                ep_bank_ids = [None] + ep_person_banks['id'].tolist()
+                                ep_bank_labels = ['不連接'] + [
+                                    f"{row['institution']} {row['type']}（#{int(row['id'])}）"
+                                    for _, row in ep_person_banks.iterrows()
+                                ]
+                                current_bank_id = plan.get('linked_bank_id')
+                                current_bank_id = int(current_bank_id) if current_bank_id and pd.notna(current_bank_id) else None
+                                ep_bank_default_idx = (ep_bank_ids.index(current_bank_id)
+                                                       if current_bank_id in ep_bank_ids else 0)
+                                ep_bank_idx = st.selectbox(
+                                    '連接銀行', range(len(ep_bank_labels)),
+                                    format_func=lambda i: ep_bank_labels[i],
+                                    index=ep_bank_default_idx,
+                                    key=f'ep_bank_{plan_id}')
+                                ep_bank_id = ep_bank_ids[ep_bank_idx]
+                            with ep_r5c2:
+                                ep_notes = st.text_input(
+                                    t('common.remark_optional'),
+                                    value=plan.get('notes') or '',
+                                    key=f'ep_notes_{plan_id}')
 
                             save_col, cancel_col = st.columns(2)
                             with save_col:
@@ -3267,6 +3286,7 @@ def show_recurring_investment_tab(config):
                                     'start_date': ep_start.strftime('%Y-%m-%d'),
                                     'end_date': ep_end.strftime('%Y-%m-%d') if ep_end else None,
                                     'notes': ep_notes,
+                                    'linked_bank_id': ep_bank_id,
                                 }
                                 update_recurring_plan(plan_id, update_data)
                                 clear_recurring_cache()
